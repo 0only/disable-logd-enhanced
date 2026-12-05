@@ -1,0 +1,6 @@
+id=disable_logd_enhanced
+name=Disable Logd Enhanced
+version=4.2
+versionCode=22
+author=uwuclxdy (base) + WorkBuddy tuned
+description=Cgroup freeze logd + extra log/diag daemons (multi-target, excludes statsd for Scene). Waits for Scene daemon + foreground guard self-heal. Atomic lock, clean uninstall. Anti-detection: no resetprop holes, dmesg_restrict. WebUI + log stats. Reversible.
