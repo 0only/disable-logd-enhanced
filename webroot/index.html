@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Disable Logd Enhanced</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #111318;
+    --card: #1b1e24;
+    --line: #2c3038;
+    --text: #e8eaed;
+    --muted: #9aa0aa;
+    --on: #57d9a3;
+    --off: #ff8a65;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: calc(18px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  .card {
+    max-width: 520px;
+    margin: 0 auto;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 20px;
+  }
+  .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  h1 { font-size: 19px; margin: 0 0 2px; font-weight: 650; }
+  .sub { margin: 0; color: var(--muted); font-size: 12px; }
+  .badge {
+    flex: none; font-size: 12px; padding: 5px 10px; border-radius: 999px;
+    border: 1px solid var(--line); color: var(--muted); background: #22262d;
+  }
+  .badge.on { color: var(--on); border-color: #2f6b56; background: #17302a; }
+  .badge.off { color: var(--off); border-color: #6b3d2f; background: #302019; }
+  .switches { margin: 14px 0 16px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .row {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 16px; padding: 7px 0;
+  }
+  .switches .row + .row { border-top: 1px solid var(--line); }
+  .label { font-size: 16px; font-weight: 600; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 3px; }
+  .switch { position: relative; display: inline-block; width: 54px; height: 30px; flex: none; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; inset: 0; cursor: pointer; border-radius: 999px;
+    background: #4a4f59; transition: .2s;
+  }
+  .slider:before {
+    content: ""; position: absolute; width: 24px; height: 24px; left: 3px; bottom: 3px;
+    border-radius: 50%; background: #fff; transition: .2s;
+  }
+  .switch input:checked + .slider { background: var(--on); }
+  .switch input:checked + .slider:before { transform: translateX(24px); }
+  .switch input:disabled + .slider { opacity: .4; cursor: not-allowed; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 18px; }
+  .stats div { background: #22262d; border-radius: 12px; padding: 10px; min-width: 0; }
+  .stats div.wide { grid-column: 1 / -1; }
+  .stats span { display: block; color: var(--muted); font-size: 11px; margin-bottom: 4px; }
+  .stats b { display: block; font-size: 14px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .actions { display: flex; gap: 10px; }
+  button {
+    flex: 1; padding: 10px 12px; border-radius: 10px; border: 1px solid #3a6f5c;
+    background: #1c3a31; color: var(--on); font-size: 14px; cursor: pointer;
+  }
+  button.ghost { border-color: var(--line); background: #242830; color: var(--text); }
+  button:disabled { opacity: .5; cursor: wait; }
+  body.busy .switch, body.busy button { pointer-events: none; opacity: .6; }
+  .section-title { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; font-weight: 600; }
+  .stats-out {
+    margin-top: 10px; padding: 12px; min-height: 60px; max-height: 360px; overflow: auto;
+    background: #0d0f13; border-radius: 10px; color: var(--muted); font-size: 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap;
+  }
+  .stats-out .stat-row { display: flex; align-items: center; gap: 5px; white-space: nowrap; margin-top: 3px; }
+  .stats-out .n { color: var(--off); font-weight: 700; min-width: 32px; text-align: right; font-variant-numeric: tabular-nums; }
+  .stats-out .p { color: var(--on); font-weight: 600; min-width: 38px; text-align: right; font-variant-numeric: tabular-nums; }
+  .stats-out .bar { flex: none; width: 42px; height: 6px; background: #2c3038; border-radius: 3px; overflow: hidden; }
+  .stats-out .bar i { display: block; height: 100%; background: var(--on); }
+  .stats-out .t { color: var(--text); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+  .stats-out .t:active { color: var(--on); }
+  .stats-out .t.copied { color: var(--on); }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="head">
+    <div>
+      <h1>Disable Logd Enhanced</h1>
+      <p class="sub">日志抑制开关 · v4.2 多目标版 · BakaSU / KernelSU</p>
+    </div>
+    <span id="badge" class="badge">检测中</span>
+  </div>
+
+  <div class="switches">
+    <div class="row">
+      <div>
+        <div class="label">日志记录</div>
+        <div class="hint" id="hint">正在读取状态…</div>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="toggle" aria-label="日志记录开关">
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="row">
+      <div>
+        <div class="label">Scene 自愈守护</div>
+        <div class="hint" id="guard-hint">daemon 异常时短暂解冻 logd 并重启它</div>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="guard-toggle" aria-label="Scene 守护开关">
+        <span class="slider"></span>
+      </label>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div><span>logd PID</span><b id="pid">-</b></div>
+    <div><span>scene-daemon</span><b id="dcount">-</b></div>
+    <div><span>Scene 守护</span><b id="guard">-</b></div>
+    <div class="wide"><span>额外冻结目标</span><b id="extra">-</b></div>
+  </div>
+
+  <div class="actions">
+    <button id="refresh">刷新状态</button>
+    <button id="reapply" class="ghost">重新应用禁用</button>
+  </div>
+
+  <div id="stats-block">
+    <div class="section-title">日志来源统计（自开启后累计） · 点 tag 名可复制</div>
+    <div id="stats-out" class="stats-out">开启日志后，这里会随刷新显示各 Tag 刷屏量。</div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var SH = '/data/adb/modules/disable_logd_enhanced/webui.sh';
+  var $ = function (id) { return document.getElementById(id); };
+  var busy = false;
+
+  // Compatible with KernelSU / BakaSU native bridge ksu.exec(cmd, optionsJSON, cb)
+  // and MMRL / KsuWebUI bridge ksu.exec(cmd, cb).
+  function runCmd(command) {
+    return new Promise(function (resolve) {
+      var ksu = window.ksu;
+      if (!ksu || typeof ksu.exec !== 'function') {
+        resolve({ errno: -1, stdout: '', stderr: 'NO_BRIDGE' });
+        return;
+      }
+      var cbName = '__dl_cb_' + Math.random().toString(36).slice(2);
+      var settled = false;
+      function finish(code, out, err) {
+        if (settled) return;
+        settled = true;
+        try { delete window[cbName]; } catch (e) {}
+        resolve({ errno: Number(code), stdout: out || '', stderr: err || '' });
+      }
+      window[cbName] = finish;
+
+      var mmrl = (typeof ksu.mmrl === 'function' && ksu.mmrl());
+      var ret;
+      try {
+        ret = mmrl ? ksu.exec(command, cbName) : ksu.exec(command, '{}', cbName);
+      } catch (e) {
+        try { ret = ksu.exec(command, cbName); }
+        catch (e2) { finish(-1, '', String(e2)); return; }
+      }
+      if (typeof ret === 'string') finish(0, ret, '');
+      setTimeout(function () { finish(-2, '', 'timeout'); }, 30000);
+    });
+  }
+
+  function toast(msg) {
+    try { if (window.ksu && typeof window.ksu.toast === 'function') window.ksu.toast(msg); } catch (e) {}
+  }
+
+  function parseStatus(out) {
+    var obj = {};
+    out.split(/\r?\n/).forEach(function (line) {
+      // 统计行格式: stat_tag=<tag> count=<n>
+      var m = line.match(/^stat_tag=(.*?) count=(\d+)$/);
+      if (m) {
+        obj['stat_tag=' + m[1]] = m[2];
+        return;
+      }
+      var i = line.indexOf('=');
+      if (i > 0) obj[line.slice(0, i)] = line.slice(i + 1);
+    });
+    return obj;
+  }
+
+  function unsupported() {
+    $('badge').textContent = '桥接不可用';
+    $('badge').className = 'badge';
+    $('hint').textContent = '当前环境没有 WebUI 桥接。BakaSU 请用官方 KernelSU 管理器打开；Magisk 请安装 MMRL 或 KsuWebUI。';
+    $('toggle').disabled = true;
+  }
+
+  function render(s) {
+    var on = s.state === 'enabled';
+    $('toggle').checked = on;
+    $('badge').textContent = on ? '日志已开启' : '日志已禁用';
+    $('badge').className = 'badge ' + (on ? 'on' : 'off');
+    $('hint').textContent = on
+      ? 'logd 正在运行，下方显示自开启后的日志统计'
+      : 'logd 已停止，日志写入被静默，统计不可用';
+    $('pid').textContent = s.logd_pid || '-';
+    $('guard').textContent = s.guard || '-';
+    $('dcount').textContent = s.scene_daemons != null ? s.scene_daemons : '-';
+    var ep = s.extra_targets && s.extra_targets !== '(none)' ? s.extra_targets : '无';
+    $('extra').textContent = (s.extra_frozen != null ? s.extra_frozen + ' 个 · ' : '') + ep;
+    $('extra').title = '配置见模块目录 targets.conf（已排除 statsd，避免影响 Scene 耗电统计）';
+    var gen = s.guard_enabled === 'yes';
+    $('guard-toggle').checked = gen;
+    $('guard-hint').textContent = (s.scene_installed === 'yes')
+      ? 'daemon 异常时短暂解冻 logd 并重启'
+      : '未检测到 Scene，守护无需工作';
+    document.getElementById('stats-block').style.display = on ? '' : 'none';
+    if (!on) {
+      $('stats-out').textContent = '日志已禁用，开启开关后可统计刷屏来源。';
+      return;
+    }
+    var sec = s.stats_seconds ? Number(s.stats_seconds) : 0;
+    var total = s.stats_total ? Number(s.stats_total) : 0;
+    var html = '自开启后已累计 <span class="n">' + total + '</span> 条日志（约 ' +
+      Math.floor(sec / 60) + ' 分 ' + (sec % 60) + ' 秒）\n\n';
+    var any = false;
+    Object.keys(s).forEach(function (k) {
+      var m = k.match(/^stat_tag=(.+)$/);
+      if (m) {
+        any = true;
+        var cnt = Number(s[k]) || 0;
+        var pct = total > 0 ? (cnt / total * 100) : 0;
+        var pctText = pct.toFixed(1) + '%';
+        var rawTag = m[1];
+        var safeTag = rawTag.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+        html += '<div class="stat-row">' +
+                '<span class="n">' + cnt + '</span>' +
+                '<span class="p">' + pctText + '</span>' +
+                '<span class="bar"><i style="width:' + pct.toFixed(1) + '%"></i></span>' +
+                '<span class="t copy-tag" data-tag="' + safeTag + '">' + safeTag + '</span>' +
+                '</div>';
+      }
+    });
+    if (!any) html += '（本轮还没有日志输出）';
+    $('stats-out').innerHTML = html;
+  }
+
+  async function refresh() {
+    var r = await runCmd('sh ' + SH + ' status');
+    if (r.stdout && r.stdout.indexOf('state=') >= 0) {
+      render(parseStatus(r.stdout));
+    } else if (r.stderr === 'NO_BRIDGE') {
+      unsupported();
+    } else {
+      $('badge').textContent = '读取失败';
+      $('badge').className = 'badge';
+      $('hint').textContent = '无法读取模块状态，请确认模块已刷入且桥接正常。';
+    }
+  }
+
+  async function act(action) {
+    if (busy) return;
+    busy = true;
+    document.body.classList.add('busy');
+    var r = await runCmd('sh ' + SH + ' ' + action);
+    if (r.stderr !== 'NO_BRIDGE') {
+      var msg = action === 'enable' ? '日志已开启'
+              : action === 'disable' ? '日志已禁用'
+              : action === 'guard-on' ? '守护已开启'
+              : action === 'guard-off' ? '守护已关闭' : '已执行';
+      toast(msg);
+    }
+    await refresh();
+    busy = false;
+    document.body.classList.remove('busy');
+  }
+
+  function copyText(text) {
+    // Prefer async Clipboard API; fall back to execCommand for older WebViews.
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).catch(function () { legacyCopy(text); });
+    } else {
+      legacyCopy(text);
+    }
+  }
+  function legacyCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+
+  $('stats-out').addEventListener('click', function (e) {
+    var el = e.target;
+    if (!el || !el.classList || !el.classList.contains('copy-tag')) return;
+    var tag = el.getAttribute('data-tag') || el.textContent;
+    copyText(tag);
+    toast('已复制: ' + tag);
+    el.classList.add('copied');
+    var orig = el.textContent;
+    el.textContent = '✓ 已复制';
+    setTimeout(function () { el.textContent = orig; el.classList.remove('copied'); }, 1000);
+  });
+
+  $('toggle').addEventListener('change', function (e) {
+    act(e.target.checked ? 'enable' : 'disable');
+  });
+  $('guard-toggle').addEventListener('change', function (e) {
+    act(e.target.checked ? 'guard-on' : 'guard-off');
+  });
+  $('refresh').addEventListener('click', function () { refresh(); });
+  $('reapply').addEventListener('click', function () { act('disable'); });
+
+  refresh();
+})();
+</script>
+</body>
+</html>
