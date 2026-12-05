@@ -1,0 +1,31 @@
+# 每次推送到 main 或手动触发时，云端构建模块并上传
+name: 构建模块
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      # 拉取仓库源码
+      - uses: actions/checkout@v4
+
+      # 安装 Python 环境
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # 打包成可刷入的 zip
+      - name: 构建可刷入的 zip
+        run: python build.py
+
+      # 上传构建产物供下载
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: DisableLogd_Enhanced
+          path: DisableLogd_Enhanced_v4.2.zip
+          if-no-files-found: error
